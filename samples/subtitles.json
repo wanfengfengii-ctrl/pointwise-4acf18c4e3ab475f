@@ -1,0 +1,7 @@
+{
+  "film_id": "courtyard",
+  "segments": [
+    {"segment_id": "A", "text": "好", "start_ms": 0, "end_ms": 400},
+    {"segment_id": "B", "text": "好", "start_ms": 500, "end_ms": 900}
+  ]
+}

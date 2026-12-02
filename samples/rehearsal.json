@@ -1,0 +1,23 @@
+[
+  {"name": "imported", "op": "import"},
+  {"name": "preview", "op": "preview", "body": {"film_id": "courtyard", "groups": [["A", "B"]]}},
+  {"name": "split", "op": "publish", "body": {"film_id": "courtyard", "groups": [["A"], ["B"]]}},
+  {"name": "old_split", "op": "open", "body": {"film_id": "courtyard", "edition": "$split.edition"}},
+  {"name": "merged", "op": "publish", "body": {"film_id": "courtyard", "groups": [["A", "B"]]}},
+  {"name": "split_back", "op": "publish", "body": {"film_id": "courtyard", "groups": [["B"], ["A"]]}},
+  {"name": "a_initial", "op": "submit", "body": {"page_id": "$old_split.page_id", "unit_ids": [1], "mark": "待复核", "request_id": "a-initial"}},
+  {"name": "partial", "op": "coverage", "body": {"film_id": "courtyard", "edition": "$merged.edition"}},
+  {"name": "old_ab", "op": "open", "body": {"film_id": "courtyard", "edition": "$merged.edition"}},
+  {"name": "old_b", "op": "open", "body": {"film_id": "courtyard", "edition": "$split_back.edition"}},
+  {"name": "a_page", "op": "open", "body": {"film_id": "courtyard", "edition": "$split_back.edition"}},
+  {"name": "a_changed", "op": "submit", "body": {"page_id": "$a_page.page_id", "unit_ids": [2], "mark": "确认", "request_id": "a-change"}},
+  {"name": "a_fresh", "op": "open", "body": {"film_id": "courtyard", "edition": "$split_back.edition"}},
+  {"name": "a_restored", "op": "submit", "body": {"page_id": "$a_fresh.page_id", "unit_ids": [2], "mark": "待复核", "request_id": "a-restore"}},
+  {"name": "ab_conflict", "op": "submit", "status": 409, "error": "review_conflict", "body": {"page_id": "$old_ab.page_id", "unit_ids": [1], "mark": "确认", "request_id": "ab-stale"}},
+  {"name": "after_conflict", "op": "coverage", "body": {"film_id": "courtyard", "edition": "$split_back.edition"}},
+  {"name": "independent_b", "op": "submit", "body": {"page_id": "$old_b.page_id", "unit_ids": [1], "mark": "确认", "request_id": "b-independent"}},
+  {"name": "fresh_ab", "op": "open", "body": {"film_id": "courtyard", "edition": "$merged.edition"}},
+  {"name": "full_review", "op": "submit", "body": {"page_id": "$fresh_ab.page_id", "unit_ids": [1], "mark": "确认", "request_id": "ab-fresh"}},
+  {"name": "archive", "op": "seal", "body": {"film_id": "courtyard", "request_id": "archive"}},
+  {"name": "archived_receipt", "op": "lookup", "body": {"film_id": "courtyard", "request_id": "archive"}}
+]
