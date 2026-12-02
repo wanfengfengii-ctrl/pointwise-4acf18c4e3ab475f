@@ -16,6 +16,20 @@ from closeout.lookup import UnknownRequest, lookup_request
 from closeout.receipts import RequestNumberConflict, initialize_receipts
 from closeout.seal import NoEditionToSeal, seal_film
 from closeout.snapshot import initialize_snapshots
+from joint.actions import (
+    checkout_proof,
+    open_joint_review,
+    read_joint_status,
+    return_proof,
+    submit_joint_claim,
+)
+from joint.storage import (
+    JointInvalidRequest,
+    JointReviewConflict,
+    PendingJointSeal,
+    UnknownJointGroup,
+    initialize_joint,
+)
 from layout.checks import InvalidGrouping
 from layout.drafts import InvalidDraft, make_draft
 from layout.preview import preview_draft
@@ -52,6 +66,7 @@ def initialize_database(database: str | Path) -> None:
         initialize_changes(db)
         initialize_snapshots(db)
         initialize_receipts(db)
+        initialize_joint(db)
 
 
 def _preview(db: sqlite3.Connection, film_id: str, groups: object) -> dict:
@@ -75,6 +90,13 @@ _ROUTES = {
     '/coverage': _Route(read_coverage, ('film_id', 'edition'), False),
     '/seal': _Route(seal_film, ('film_id', 'request_id'), True),
     '/lookup': _Route(lookup_request, ('film_id', 'request_id'), False),
+    '/joint-review': _Route(open_joint_review, ('film_id', 'edition', 'request_id'), True),
+    '/review-proof': _Route(checkout_proof,
+                            ('page_id', 'unit_ids', 'seats', 'request_id'), True),
+    '/joint-claim': _Route(submit_joint_claim, ('film_id', 'seat', 'request_id'), True),
+    '/review-proof-return': _Route(return_proof,
+                                   ('film_id', 'proof_id', 'request_id'), True),
+    '/joint-review-status': _Route(read_joint_status, ('film_id',), False),
 }
 
 
@@ -84,6 +106,7 @@ class _BadRequest(ValueError):
 
 _ERRORS = {
     _BadRequest: (400, 'invalid_request'),
+    JointInvalidRequest: (400, 'invalid_request'),
     InvalidSegment: (400, 'invalid_segment'),
     InvalidTimeRange: (400, 'invalid_time_range'),
     InvalidDraft: (400, 'invalid_grouping'),
@@ -94,11 +117,13 @@ _ERRORS = {
     UnknownEdition: (404, 'unknown_edition'),
     UnknownReviewPage: (404, 'unknown_page'),
     UnknownRequest: (404, 'unknown_request'),
+    UnknownJointGroup: (404, 'unknown_joint_review'),
     DuplicateSegment: (409, 'duplicate_segment'),
     ReviewConflict: (409, 'review_conflict'),
     FilmSealed: (409, 'film_sealed'),
     RequestNumberConflict: (409, 'request_number_conflict'),
     NoEditionToSeal: (409, 'no_edition'),
+    JointReviewConflict: (409, 'joint_review_conflict'),
 }
 _BUSINESS_ERRORS = tuple(_ERRORS)
 
@@ -106,7 +131,7 @@ _BUSINESS_ERRORS = tuple(_ERRORS)
 def _request_arguments(route: _Route, body: object) -> dict:
     if not isinstance(body, dict) or body.keys() != set(route.fields):
         raise _BadRequest('须提供以下字段：' + '、'.join(route.fields))
-    for field in ('film_id', 'request_id'):
+    for field in ('film_id', 'request_id', 'proof_id'):
         if field in body and (not isinstance(body[field], str) or not body[field]):
             raise _BadRequest(f'{field} 须为非空字符串')
     for field in ('edition', 'page_id'):
@@ -170,6 +195,9 @@ class _Handler(BaseHTTPRequestHandler):
             arguments = _request_arguments(route, self._read_json())
             with _transaction(self.database, route.write) as db:
                 result = route.action(db, **arguments)
+        except PendingJointSeal as exc:
+            self._reply(202, exc.payload)
+            return
         except _BUSINESS_ERRORS as exc:
             status, code = _ERRORS[type(exc)]
             self._error(status, code, str(exc))
